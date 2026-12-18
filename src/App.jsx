@@ -4,7 +4,10 @@ import Lobby from './components/Lobby';
 import ChessBoard from './components/ChessBoard';
 import GameStatus from './components/GameStatus';
 import { useFree4Talk, ROLE, DISPLAY_MODE } from './hooks/useFree4Talk';
-import { parseSnapshotPayload } from './game/free4TalkProtocol';
+import {
+  createMatchSnapshotPayload,
+  parseSnapshotPayload,
+} from './game/free4TalkProtocol';
 import { getSnapshotRecipients, isSpectator } from './game/syncHelpers';
 import {
   REMATCH_INITIAL_STATUS,
@@ -51,14 +54,10 @@ export default function App() {
   const broadcastSnapshot = useCallback((players, chess, participants, statusOverride) => {
     const payload = {
       type: 'SNAPSHOT',
-      fen: chess.fen(),
-      pgn: chess.pgn(),
-      status: statusOverride ?? snapshotStatus,
-      activePlayers: players,
-      moveNumber: chess.moveNumber(),
+      ...createMatchSnapshotPayload(chess, players, statusOverride),
     };
     broadcast(getSnapshotRecipients(participants, me.id, players), payload);
-  }, [broadcast, me.id, snapshotStatus]);
+  }, [broadcast, me.id]);
 
   const applySnapshot = useCallback((payload) => {
     const snapshot = parseSnapshotPayload(payload);
@@ -150,7 +149,7 @@ export default function App() {
               activePlayers,
               chessRef.current,
               participantList.map((participant) => participant.id),
-              'RESIGNED'
+              'ACTIVE'
             );
           }
           return next;
@@ -220,7 +219,8 @@ export default function App() {
       broadcastSnapshot(
         activePlayers,
         chessRef.current,
-        participantList.map((participant) => participant.id)
+        participantList.map((participant) => participant.id),
+        'RESIGNED'
       );
     } else {
       sendMessage(activePlayers.white, { type: 'RESIGN', resignedId: me.id });

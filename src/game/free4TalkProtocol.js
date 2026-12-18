@@ -38,3 +38,13 @@ export function isAuthorizedMoveSender(message, activePlayers) {
 export function isStateChangingCommand(command) {
   return STATE_CHANGING_COMMANDS.has(command);
 }
+
+export function createMatchSnapshotPayload(chess, activePlayers, statusOverride) {
+  return createSnapshotPayload({
+    fen: chess.fen(),
+    pgn: chess.pgn(),
+    status: statusOverride ?? 'ACTIVE',
+    activePlayers,
+    moveNumber: chess.moveNumber(),
+  });
+}

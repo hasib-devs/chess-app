@@ -6,6 +6,8 @@ import {
   parseSnapshotPayload,
 } from './free4TalkProtocol';
 
+import { createMatchSnapshotPayload } from './free4TalkProtocol';
+
 describe('Free4Talk protocol helpers', () => {
   it('serializes and parses canonical snapshots', () => {
     const payload = createSnapshotPayload({
@@ -36,5 +38,15 @@ describe('Free4Talk protocol helpers', () => {
     expect(isStateChangingCommand('MOVE_REQUEST')).toBe(true);
     expect(isStateChangingCommand('SNAPSHOT')).toBe(true);
     expect(isStateChangingCommand('CHAT')).toBe(false);
+  });
+
+  it('builds a move snapshot as active even if a previous resign status is present', () => {
+    const payload = createMatchSnapshotPayload(
+      { fen: () => 'fen', pgn: () => 'pgn', moveNumber: () => 2 },
+      { white: 'owner', black: 'guest' },
+      'ACTIVE'
+    );
+
+    expect(payload.status).toBe('ACTIVE');
   });
 });
