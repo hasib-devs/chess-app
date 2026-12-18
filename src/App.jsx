@@ -5,6 +5,7 @@ import ChessBoard from './components/ChessBoard';
 import GameStatus from './components/GameStatus';
 import { useFree4Talk, ROLE, DISPLAY_MODE } from './hooks/useFree4Talk';
 import { parseSnapshotPayload } from './game/free4TalkProtocol';
+import { getSnapshotRecipients, isSpectator } from './game/syncHelpers';
 
 const INITIAL_STATUS = 'ACTIVE';
 
@@ -34,9 +35,7 @@ export default function App() {
   const [opponentId, setOpponentId] = useState(null);
   const [snapshotStatus, setSnapshotStatus] = useState(INITIAL_STATUS);
 
-  const spectator = Boolean(activePlayers) &&
-    me.id !== activePlayers.white &&
-    me.id !== activePlayers.black;
+  const spectator = isSpectator(me.id, activePlayers);
 
   const broadcast = useCallback((recipients, payload) => {
     if (recipients.length) sendMessage(recipients, payload);
@@ -51,7 +50,7 @@ export default function App() {
       activePlayers: players,
       moveNumber: chess.moveNumber(),
     };
-    broadcast(participants.filter((id) => id !== me.id), payload);
+    broadcast(getSnapshotRecipients(participants, me.id, players), payload);
   }, [broadcast, me.id, snapshotStatus]);
 
   const applySnapshot = useCallback((payload) => {
@@ -90,6 +89,12 @@ export default function App() {
       moveNumber: chessRef.current.moveNumber(),
     });
   }, [broadcast, me.id, me.role, participantList]);
+
+  useEffect(() => {
+    if (activePlayers && me.id && me.id !== activePlayers.white) {
+      sendMessage(activePlayers.white, { type: 'SNAPSHOT_REQUEST' });
+    }
+  }, [activePlayers, me.id, sendMessage]);
 
   useEffect(() => {
     const unsubscribeMessage = on('message', ({ from, data }) => {
