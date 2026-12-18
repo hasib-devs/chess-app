@@ -6,6 +6,7 @@ import GameStatus from './components/GameStatus';
 import { useFree4Talk, ROLE, DISPLAY_MODE } from './hooks/useFree4Talk';
 import { parseSnapshotPayload } from './game/free4TalkProtocol';
 import { getSnapshotRecipients, isSpectator } from './game/syncHelpers';
+import { acceptRematch, createRematchState, isRematchReady } from './game/rematchState';
 
 const INITIAL_STATUS = 'ACTIVE';
 
@@ -34,6 +35,7 @@ export default function App() {
   const [activePlayers, setActivePlayers] = useState(null);
   const [opponentId, setOpponentId] = useState(null);
   const [snapshotStatus, setSnapshotStatus] = useState(INITIAL_STATUS);
+  const [rematchState, setRematchState] = useState(null);
 
   const spectator = isSpectator(me.id, activePlayers);
 
@@ -41,12 +43,12 @@ export default function App() {
     if (recipients.length) sendMessage(recipients, payload);
   }, [sendMessage]);
 
-  const broadcastSnapshot = useCallback((players, chess, participants) => {
+  const broadcastSnapshot = useCallback((players, chess, participants, statusOverride) => {
     const payload = {
       type: 'SNAPSHOT',
       fen: chess.fen(),
       pgn: chess.pgn(),
-      status: snapshotStatus,
+      status: statusOverride ?? snapshotStatus,
       activePlayers: players,
       moveNumber: chess.moveNumber(),
     };
@@ -116,6 +118,40 @@ export default function App() {
         );
         return;
       }
+      if (data.type === 'RESIGN') {
+        setSnapshotStatus('RESIGNED');
+        if (me.role === ROLE.OWNER) {
+          broadcastSnapshot(
+            activePlayers,
+            chessRef.current,
+            participantList.map((participant) => participant.id),
+            'RESIGNED'
+          );
+        }
+        return;
+      }
+      if (data.type === 'REMATCH_ACCEPT' && me.role === ROLE.OWNER) {
+        setRematchState((current) => {
+          const next = acceptRematch(
+            current ?? createRematchState(activePlayers),
+            from
+          );
+          if (isRematchReady(next)) {
+            chessRef.current = new Chess();
+            setFen(chessRef.current.fen());
+            setSnapshotStatus('ACTIVE');
+            setRematchState(createRematchState(activePlayers));
+            broadcastSnapshot(
+              activePlayers,
+              chessRef.current,
+              participantList.map((participant) => participant.id),
+              'RESIGNED'
+            );
+          }
+          return next;
+        });
+        return;
+      }
       if (data.type === 'MOVE_REQUEST' && me.role === ROLE.OWNER) {
         if (from !== activePlayers?.black) return;
         if (chessRef.current.turn() !== 'b') return;
@@ -170,6 +206,46 @@ export default function App() {
     }
   }, [activePlayers, broadcastSnapshot, me.id, me.role, participantList, sendMessage, spectator]);
 
+  const resign = useCallback(() => {
+    if (spectator || !activePlayers) return;
+    setSnapshotStatus('RESIGNED');
+    if (me.role === ROLE.OWNER) {
+      broadcastSnapshot(
+        activePlayers,
+        chessRef.current,
+        participantList.map((participant) => participant.id)
+      );
+    } else {
+      sendMessage(activePlayers.white, { type: 'RESIGN', resignedId: me.id });
+    }
+  }, [activePlayers, broadcastSnapshot, me.role, participantList, sendMessage, spectator]);
+
+  const acceptRematchRequest = useCallback(() => {
+    if (spectator || !activePlayers) return;
+    if (me.role === ROLE.OWNER) {
+      setRematchState((current) => {
+        const next = acceptRematch(
+          current ?? createRematchState(activePlayers),
+          me.id
+        );
+        if (isRematchReady(next)) {
+          chessRef.current = new Chess();
+          setFen(chessRef.current.fen());
+          setSnapshotStatus('ACTIVE');
+          broadcastSnapshot(
+            activePlayers,
+            chessRef.current,
+            participantList.map((participant) => participant.id)
+          );
+          return createRematchState(activePlayers);
+        }
+        return next;
+      });
+      return;
+    }
+    sendMessage(activePlayers.white, { type: 'REMATCH_ACCEPT' });
+  }, [activePlayers, broadcastSnapshot, me.id, me.role, participantList, sendMessage, spectator]);
+
   if (!isReady) {
     return <div className="app loading">Connecting to Free4Talk...</div>;
   }
@@ -216,6 +292,12 @@ export default function App() {
           ? chessRef.current.turn() === 'w' ? 'Black' : 'White'
           : null}
       />
+      {!spectator && (
+        <div className="game-actions">
+          <button type="button" onClick={resign}>Resign</button>
+          <button type="button" onClick={acceptRematchRequest}>Accept rematch</button>
+        </div>
+      )}
     </main>
   );
 }
