@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useFree4Talk } from './useFree4Talk';
 
 describe('useFree4Talk', () => {
@@ -51,5 +51,25 @@ describe('useFree4Talk', () => {
     });
 
     expect(result.current.me).toEqual({ id: '', role: '' });
+  });
+
+  it('unsubscribes a listener returned by on', () => {
+    const handler = vi.fn();
+    const { result } = renderHook(() => useFree4Talk());
+    let unsubscribe;
+
+    act(() => {
+      unsubscribe = result.current.on('message', handler);
+    });
+    act(() => unsubscribe());
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', {
+        data: { cmd: 'MESSAGE', from: 'sender', data: { type: 'TEST' } },
+        origin: 'https://www.free4talk.com',
+        source: window,
+      }));
+    });
+
+    expect(handler).not.toHaveBeenCalled();
   });
 });
