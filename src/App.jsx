@@ -6,7 +6,12 @@ import GameStatus from './components/GameStatus';
 import { useFree4Talk, ROLE, DISPLAY_MODE } from './hooks/useFree4Talk';
 import { parseSnapshotPayload } from './game/free4TalkProtocol';
 import { getSnapshotRecipients, isSpectator } from './game/syncHelpers';
-import { acceptRematch, createRematchState, isRematchReady } from './game/rematchState';
+import {
+  REMATCH_INITIAL_STATUS,
+  acceptRematch,
+  createRematchState,
+  isRematchReady,
+} from './game/rematchState';
 
 const INITIAL_STATUS = 'ACTIVE';
 
@@ -125,7 +130,7 @@ export default function App() {
             activePlayers,
             chessRef.current,
             participantList.map((participant) => participant.id),
-            'RESIGNED'
+            REMATCH_INITIAL_STATUS
           );
         }
         return;
@@ -161,7 +166,8 @@ export default function App() {
           broadcastSnapshot(
             activePlayers,
             chessRef.current,
-            participantList.map((participant) => participant.id)
+            participantList.map((participant) => participant.id),
+            REMATCH_INITIAL_STATUS
           );
         } catch {
           // Ignore invalid moves.
@@ -194,7 +200,8 @@ export default function App() {
         broadcastSnapshot(
           activePlayers,
           chessRef.current,
-          participantList.map((participant) => participant.id)
+          participantList.map((participant) => participant.id),
+          'RESIGNED'
         );
       } catch {
         // Ignore invalid moves.

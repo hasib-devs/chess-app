@@ -13,3 +13,5 @@ export function isRematchReady(state) {
   return state.accepted.includes(state.activePlayers.white) &&
     state.accepted.includes(state.activePlayers.black);
 }
+
+export const REMATCH_INITIAL_STATUS = 'ACTIVE';

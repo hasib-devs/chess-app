@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { acceptRematch, createRematchState, isRematchReady } from './rematchState';
+import {
+  REMATCH_INITIAL_STATUS,
+  acceptRematch,
+  createRematchState,
+  isRematchReady,
+} from './rematchState';
 
 describe('rematch state', () => {
   it('does not reset after only one active player accepts', () => {
@@ -22,5 +27,9 @@ describe('rematch state', () => {
     state = acceptRematch(state, 'spectator');
 
     expect(isRematchReady(state)).toBe(false);
+  });
+
+  it('starts a rematch in active status', () => {
+    expect(REMATCH_INITIAL_STATUS).toBe('ACTIVE');
   });
 });
