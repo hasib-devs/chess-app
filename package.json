@@ -1,0 +1,19 @@
+{
+  "name": "chess-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "cp index.source.html index.html && rm -rf dist assets && vite build && cp dist/index.html index.html && cp -r dist/assets assets && cp dist/icon.png icon.png",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "chess.js": "^1.0.0-beta.7",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.0"
+  }
+}
