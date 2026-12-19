@@ -1,80 +1,62 @@
-import { useState, useCallback } from 'react';
+import { useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
-import { Square } from './Square';
-import { PIECE_LABELS, squareColor, squareName, createChess } from '../utils/chessHelpers';
+import { PIECE_LABELS, squareColor, squareName } from '../utils/chessHelpers';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+const RANKS = [8, 7, 6, 5, 4, 3, 2, 1];
 
-export function ChessBoard({ initialFen, onMove, myColor, disabled }) {
-  const [chess] = useState(() => {
-    const c = new Chess();
-    if (initialFen) c.load(initialFen);
-    return c;
-  });
+export default function ChessBoard({ fen, orientation = 'white', disabled, onMove }) {
   const [selectedSquare, setSelectedSquare] = useState(null);
-  const [legalMoves, setLegalMoves] = useState([]);
+  const chess = useMemo(() => {
+    const next = new Chess();
+    next.load(fen);
+    return next;
+  }, [fen]);
+  const ranks = orientation === 'white' ? RANKS : [...RANKS].reverse();
+  const files = orientation === 'white' ? FILES : [...FILES].reverse();
+  const legalMoves = selectedSquare
+    ? chess.moves({ square: selectedSquare, verbose: true })
+    : [];
 
-  const handleSquareClick = useCallback(
-    (square) => {
-      if (disabled) return;
-
-      const piece = chess.get(square);
-      const turn = chess.turn();
-
-      if (selectedSquare) {
-        const move = chess.move({
+  const handleSquareClick = (square) => {
+    if (disabled) return;
+    const piece = chess.get(square);
+    if (selectedSquare) {
+      const legal = legalMoves.find((move) => move.to === square);
+      if (legal) {
+        onMove({
           from: selectedSquare,
           to: square,
-          promotion: 'q',
+          promotion: legal.promotion ?? 'q',
         });
-
-        if (move) {
-          setSelectedSquare(null);
-          setLegalMoves([]);
-          onMove(move);
-        } else {
-          setSelectedSquare(null);
-          setLegalMoves([]);
-          if (piece && piece.color === turn) {
-            setSelectedSquare(square);
-            setLegalMoves(chess.moves({ square, verbose: true }));
-          }
-        }
-      } else {
-        if (piece && piece.color === turn) {
-          setSelectedSquare(square);
-          setLegalMoves(chess.moves({ square, verbose: true }));
-        }
+        setSelectedSquare(null);
+        return;
       }
-    },
-    [chess, disabled, selectedSquare]
-  );
-
-  const isLegalTarget = useCallback(
-    (square) => legalMoves.some((m) => m.to === square),
-    [legalMoves]
-  );
-
-  const board = chess.board();
+      setSelectedSquare(null);
+    }
+    if (piece && piece.color === chess.turn()) {
+      setSelectedSquare(square);
+    }
+  };
 
   return (
-    <div className="chessboard">
-      {board.map((row, rankIndex) =>
-        row.map((piece, fileIndex) => {
-          const square = squareName(fileIndex, rankIndex);
-          const color = squareColor(fileIndex, rankIndex);
-          const isSelected = selectedSquare === square;
-          const isLegal = isLegalTarget(square);
+    <div className={`chessboard orientation-${orientation}`}>
+      {ranks.flatMap((rank, rankIndex) =>
+        files.map((file, fileIndex) => {
+          const square = `${file}${rank}`;
+          const piece = chess.get(square);
+          const boardFileIndex = FILES.indexOf(file);
+          const boardRankIndex = 8 - rank;
+          const isLegal = legalMoves.some((move) => move.to === square);
           const pieceSymbol = piece ? PIECE_LABELS[piece.color][piece.type] : '';
 
           return (
             <button
               key={square}
-              className={`square ${color} ${isSelected ? 'selected' : ''} ${isLegal ? 'legal' : ''}`}
+              type="button"
+              className={`square ${squareColor(boardFileIndex, boardRankIndex)} ${selectedSquare === square ? 'selected' : ''} ${isLegal ? 'legal' : ''}`}
               onClick={() => handleSquareClick(square)}
-              aria-label={piece
-                ? `${piece.color} ${piece.type} on ${square}`
-                : `Empty square ${square}`}
+              aria-label={piece ? `${piece.color} ${piece.type} on ${square}` : `Empty square ${square}`}
             >
               <span className="piece">{pieceSymbol}</span>
             </button>
@@ -84,5 +66,3 @@ export function ChessBoard({ initialFen, onMove, myColor, disabled }) {
     </div>
   );
 }
-
-export default ChessBoard;

@@ -43,10 +43,15 @@ export function useFree4Talk() {
       listeners.current[eventName] = new Set();
     }
     listeners.current[eventName].add(handler);
+    return () => listeners.current[eventName]?.delete(handler);
   }, []);
 
   const off = useCallback((eventName, handler) => {
-    listeners.current[eventName]?.delete(handler);
+    if (handler) {
+      listeners.current[eventName]?.delete(handler);
+    } else {
+      listeners.current[eventName]?.clear();
+    }
   }, []);
 
   useEffect(() => {
